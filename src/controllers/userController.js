@@ -483,6 +483,13 @@ exports.getPendingRequests = async (req, res) => {
         .status(403)
         .json({ error: "Access denied. Missing permission." });
     }
+    const ALLOWED_REQUESTED_ROLES = new Set(["SuperAdmin"]);
+
+    if (ALLOWED_REQUESTED_ROLES.has(roleRequested)) {
+      return res.status(400).json({
+        error: `Cannot request role "${roleRequested}".`,
+      });
+    }
 
     const requests = await prisma.accessRequest.findMany({
       where: { status: "PENDING" },
@@ -536,6 +543,27 @@ exports.handleAccessRequest = async (req, res) => {
     });
 
     if (status === "APPROVED") {
+      if (Number(accessRequest.userId) === Number(req.user.userId)) {
+        return res.status(403).json({
+          error: "You cannot approve your own access request.",
+        });
+      }
+
+      if (accessRequest.roleRequested === "SuperAdmin") {
+        return res.status(403).json({
+          error:
+            "SuperAdmin promotions cannot be approved through access requests.",
+        });
+      }
+
+      if (
+        accessRequest.roleRequested === "Admin" &&
+        req.user.role !== "SuperAdmin"
+      ) {
+        return res.status(403).json({
+          error: "Only a SuperAdmin can approve Admin role requests.",
+        });
+      }
       const targetRole = await prisma.role.findUnique({
         where: { name: request.roleRequested },
       });
