@@ -606,7 +606,7 @@ exports.forgotPassword = async (req, res) => {
     });
 
     console.log(
-      `[DEV ONLY] Reset Link: http://localhost:5173/reset-password?token=${resetToken}`,
+      `Reset Link: http://localhost:5173/reset-password?token=${resetToken}`,
     );
 
     return res.status(200).json({
@@ -644,13 +644,19 @@ exports.resetPassword = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        password: hashedPassword,
-        resetToken: null,
-        resetTokenExpiry: null,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          password: hashedPassword,
+          resetToken: null,
+          resetTokenExpiry: null,
+        },
+      });
+
+      await tx.refreshToken.deleteMany({
+        where: { userId: user.id },
+      });
     });
 
     return res
