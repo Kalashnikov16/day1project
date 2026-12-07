@@ -225,7 +225,7 @@ exports.refreshToken = async (req, res) => {
 
     const storedTokenRecord = await prisma.refreshToken.findUnique({
       where: { token: incomingToken },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true } } },
     });
 
     if (!storedTokenRecord) {
@@ -504,7 +504,7 @@ exports.getAccessRequests = async (req, res) => {
 
     const requests = await prisma.accessRequest.findMany({
       where: { status: "PENDING" },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true } } },
     });
 
     return res.status(200).json(requests);
